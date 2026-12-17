@@ -1,0 +1,25 @@
+# Input data (copied from MetalDefectSSL; not redistributed)
+data/*
+!data/README.md
+
+# Large or regenerable outputs
+results/**/*.pt
+results/**/*.npz
+*.joblib
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
