@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 import sys
 import time
@@ -11,7 +12,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 DATA_DIR = ROOT / 'data'
-RESULTS_DIR = ROOT / 'results'
+# Override with MDQ_RESULTS_DIR, e.g. when the repository sits in a deep folder on Windows
+# and result paths would exceed the 260-character limit.
+RESULTS_DIR = Path(os.environ.get('MDQ_RESULTS_DIR', ROOT / 'results'))
 
 
 def output_dir(name: str) -> Path:

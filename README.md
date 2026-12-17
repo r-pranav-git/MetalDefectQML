@@ -71,7 +71,7 @@ tests/                    unit tests on synthetic data
 ```bash
 pip install -r requirements.txt
 pytest -q                                   # unit tests, synthetic data only
-python experiments/00_verify_inputs.py      # checks data/ against the frozen split
+python experiments/00_data_validation.py     # checks data/ against the frozen split
 ```
 
 Copy the input files listed in `data/README.md` from the MetalDefectSSL project first.

@@ -36,7 +36,7 @@ def candidates(seed=42):
 
 
 def main():
-    out = output_dir('00_verify_inputs')
+    out = output_dir('00_data_validation')
     log = RunLog(out, {'reference_accuracies': REFERENCE})
     fs = load_features(DATA_DIR)
     print('Split and feature caches verified.')

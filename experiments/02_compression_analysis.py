@@ -54,7 +54,7 @@ def evaluate(Xtr, ytr, Xva, yva, Xte, yte):
 
 
 def main():
-    out = output_dir('02_bottleneck')
+    out = output_dir('02_compression_analysis')
     log = RunLog(out, {'representations': REPS, 'n_components': NS})
     fs = load_features(DATA_DIR)
     y = fs.y

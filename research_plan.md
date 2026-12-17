@@ -22,10 +22,10 @@ Status values:
 
 | # | Experiment | Purpose | Script (current name) | Status |
 |---|---|---|---|---|
-| 00 | Data validation | Split SHA-256, cache filename order and dimensions; reproduce the MetalDefectSSL test accuracies (SimCLR 92.71%, EAMSC-BS 92.71%, fusion 97.57%) | `experiments/00_verify_inputs.py` | implemented |
-| 01 | Pilot reproduction | Re-run the METALYX 2.0 4-qubit QNN (target 83.7 ± 2.8% on SimCLR + B-spline) | `experiments/01_reproduce_pilot.py` | implemented |
-| 02 | Compression analysis | Accuracy lost when compressing features to 2–32 values (classical only) | `experiments/02_bottleneck.py` | implemented |
-| 03 | Classical and Fourier baselines | LR, SVM, parameter-matched MLP and the Fourier-feature surrogate on identical compressed inputs | — | pending |
+| 00 | Data validation | Split SHA-256, cache filename order and dimensions; reproduce the MetalDefectSSL test accuracies (SimCLR 92.71%, EAMSC-BS 92.71%, fusion 97.57%) | `experiments/00_data_validation.py` | implemented |
+| 01 | Pilot reproduction | Re-run the METALYX 2.0 4-qubit QNN (target 83.7 ± 2.8% on SimCLR + B-spline) | `experiments/01_pilot_reproduction.py` | implemented |
+| 02 | Compression analysis | Accuracy lost when compressing features to 2–32 values (classical only) | `experiments/02_compression_analysis.py` | implemented |
+| 03 | Classical and Fourier baselines | LR, SVM, Fourier-feature surrogate, parameter-matched MLPs (d = 1…4) and same-width bottleneck on identical compressed inputs (n = 4, 6, 8); full-feature reference | `experiments/03_classical_fourier_baselines.py` | implemented |
 | 04 | Fixed-depth VQC | Depth d = 1…4 at n = 4, 6, 8 qubits; the noise-free reference for every routing method | — | pending |
 | 05 | Garg-style adaptive depth | Gumbel-Softmax controller with a uniform per-layer penalty (noise-unaware); controller inputs compared: compressed features, SimCLR, EAMSC-BS | — | pending |
 | 06 | Noise-aware controller | Device-cost penalty from calibration data; controller sees the noise profile but no geometric features | — | pending |
@@ -34,7 +34,7 @@ Status values:
 | 09 | Noise evaluation | Depolarising sweeps and calibrated IBM noise models; accuracy–gate trade-off; optional small real-hardware run | — | pending |
 | 10 | X-SDD locked evaluation | Final configuration frozen and hashed before the X-SDD test set is read; evaluated once | — | pending |
 
-Scripts will be renamed to the roadmap names (`00_data_validation.py`, `01_pilot_reproduction.py`, `02_compression_analysis.py`) when experiment 03 is implemented. That keeps this documentation commit free of code changes.
+Scripts 00–02 were renamed to these roadmap names when experiment 03 was implemented. Results folders use the same names (for example `results/00_data_validation/`).
 
 ## Ablations for RQ1–RQ3 (experiments 05–08)
 
@@ -75,6 +75,7 @@ Measured on a laptop CPU (PennyLane 0.45.1 `default.qubit`, backprop, torch 2.16
 | Adaptive: 6 qubits, D_max 4 (all depths simulated during training) | 19.1 |
 
 These figures give:
+- **Experiment 03:** about 15–20 minutes in total, all classical. Measured on full-size synthetic data: one representation at n = 8 with the 6,561-feature Fourier surrogate, LR, SVM, one matched MLP and one bottleneck network took 31 s.
 - **Experiment 01:** about 1 hour (25 epochs, 3 representations × 5 seeds).
 - **One adaptive variant:** about 40 minutes (5 seeds).
 - **Noisy mixed-state simulation:** markedly slower. It needs measuring before experiment 09 is scheduled.

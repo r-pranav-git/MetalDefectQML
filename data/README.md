@@ -9,6 +9,6 @@ Nothing in this folder is committed: `*.npz` and `*.json` files are git-ignored.
 | `eamsc_blocks_train.npz`, `eamsc_blocks_test.npz`, `eamsc_blocks_official_val.npz` | Experiment 11 output folder | EAMSC-BS edge / multiscale / geometry blocks (`E`, `M`, `G`, `filenames`) |
 | `bspline_train_claheNone.npz`, `bspline_test_claheNone.npz`, `bspline_official_val_claheNone.npz` | Experiment 11 output folder | 10-D B-spline descriptor (`X`, `filenames`) |
 
-Optional, for X-SDD (experiment 06): the X-SDD feature caches from MetalDefectSSL Experiment 15 Part B (`Experiment_15_Fusion_Controls/features/`).
+Optional, for X-SDD (experiment 10): the X-SDD feature caches from MetalDefectSSL Experiment 15 Part B (`Experiment_15_Fusion_Controls/features/`).
 
-`experiments/00_verify_inputs.py` checks the split hash (`31aa935d6ccb…`), the filename order in every cache and the feature dimensions, and refuses to continue if anything differs.
+`experiments/00_data_validation.py` checks the split hash (`31aa935d6ccb…`), the filename order in every cache and the feature dimensions, and refuses to continue if anything differs.

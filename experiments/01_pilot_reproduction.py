@@ -10,7 +10,7 @@ SimCLR + B-spline 0.8368 +/- 0.0280. Agreement within seed variation is the succ
 equality is not expected: library versions differ, and the pilot's SimCLR embeddings may come from a
 different checkpoint than the MetalDefectSSL Experiment 12 caches used here.
 
-Usage: python experiments/01_reproduce_pilot.py [--seeds 0 1 2 3 4] [--epochs 25] [--quick]
+Usage: python experiments/01_pilot_reproduction.py [--seeds 0 1 2 3 4] [--epochs 25] [--quick]
 """
 import argparse
 
@@ -38,7 +38,7 @@ def main():
         a.seeds, a.epochs = [0], 2
     cfg = dict(n_qubits=4, depth=3, ansatz='sel', angle_range=[0, float(np.pi)], epochs=a.epochs,
                batch_size=16, lr=0.02, seeds=a.seeds, representations=list(PILOT))
-    out = output_dir('01_reproduce_pilot' + ('_quick' if a.quick else ''))
+    out = output_dir('01_pilot_reproduction' + ('_quick' if a.quick else ''))
     log = RunLog(out, cfg)
     fs = load_features(DATA_DIR)
     rows = []
