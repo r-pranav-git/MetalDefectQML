@@ -22,11 +22,11 @@ Status values:
 
 | # | Experiment | Purpose | Script (current name) | Status |
 |---|---|---|---|---|
-| 00 | Data validation | Split SHA-256, cache filename order and dimensions; reproduce the MetalDefectSSL test accuracies (SimCLR 92.71%, EAMSC-BS 92.71%, fusion 97.57%) | `experiments/00_data_validation.py` | implemented |
-| 01 | Pilot reproduction | Re-run the METALYX 2.0 4-qubit QNN (target 83.7 ± 2.8% on SimCLR + B-spline) | `experiments/01_pilot_reproduction.py` | implemented |
-| 02 | Compression analysis | Accuracy lost when compressing features to 2–32 values (classical only) | `experiments/02_compression_analysis.py` | implemented |
-| 03 | Classical and Fourier baselines | LR, SVM, Fourier-feature surrogate, parameter-matched MLPs (d = 1…4) and same-width bottleneck on identical compressed inputs (n = 4, 6, 8); full-feature reference | `experiments/03_classical_fourier_baselines.py` | implemented |
-| 04 | Fixed-depth VQC | Depth d = 1…4 at n = 4, 6, 8 qubits; the noise-free reference for every routing method | — | pending |
+| 00 | Data validation | Split SHA-256, cache filename order and dimensions; reproduce the MetalDefectSSL test accuracies (SimCLR 92.71%, EAMSC-BS 92.71%, fusion 97.57%) | `experiments/00_data_validation.py` | validated (2026-12-17: 92.71 / 92.71 / 97.57% reproduced) |
+| 01 | Pilot reproduction | Re-run the METALYX 2.0 4-qubit QNN (target 83.7 ± 2.8% on SimCLR + B-spline) | `experiments/01_pilot_reproduction.py` | validated (2026-12-17: all three within 2 SD of the pilot) |
+| 02 | Compression analysis | Accuracy lost when compressing features to 2–32 values (classical only) | `experiments/02_compression_analysis.py` | validated (2026-12-17) |
+| 03 | Classical and Fourier baselines | LR, SVM, Fourier-feature surrogate, parameter-matched MLPs (d = 1…4) and same-width bottleneck on identical compressed inputs (n = 4, 6, 8); full-feature reference | `experiments/03_classical_fourier_baselines.py` | validated (2026-12-17); re-run pending after the surrogate grid change |
+| 04 | Fixed-depth VQC | Ring ansatz, depth d = 1…4 at n = 4, 6, 8 qubits, PCA-angle and learned-projection inputs; the noise-free reference for every routing method | `experiments/04_fixed_depth.py` | implemented |
 | 05 | Garg-style adaptive depth | Gumbel-Softmax controller with a uniform per-layer penalty (noise-unaware); controller inputs compared: compressed features, SimCLR, EAMSC-BS | — | pending |
 | 06 | Noise-aware controller | Device-cost penalty from calibration data; controller sees the noise profile but no geometric features | — | pending |
 | 07 | Geometry-guided controller | Controller conditioned on EAMSC-BS features; uniform penalty; depth-versus-geometry analysis | — | pending |
@@ -76,6 +76,7 @@ Measured on a laptop CPU (PennyLane 0.45.1 `default.qubit`, backprop, torch 2.16
 
 These figures give:
 - **Experiment 03:** about 15–20 minutes in total, all classical. Measured on full-size synthetic data: one representation at n = 8 with the 6,561-feature Fourier surrogate, LR, SVM, one matched MLP and one bottleneck network took 31 s.
+- **Experiment 04:** 120 runs (3 qubit counts × 4 depths × 2 encodings × 5 seeds), measured at up to about 3 minutes per run (8 qubits, depth 4), so roughly 3–4 hours in total; about 1–1.5 hours for 6 qubits only. The script is resumable.
 - **Experiment 01:** about 1 hour (25 epochs, 3 representations × 5 seeds).
 - **One adaptive variant:** about 40 minutes (5 seeds).
 - **Noisy mixed-state simulation:** markedly slower. It needs measuring before experiment 09 is scheduled.
@@ -85,5 +86,10 @@ These figures give:
 See `docs/novelty_statement.md`, section 3. Until all five are done, documents use "proposed contribution", never "first".
 
 ## Change log
+
+- 2026-12-17: Fourier surrogate regularisation grid extended from C ∈ {0.01, 0.1, 1, 10} to {0.001, 0.01, 0.1, 1, 10}.
+  - **Reason:** in experiment 03 the n = 8 surrogate (6,560 features, 1,151 training images) scored below the n = 6 surrogate on both fusion and SimCLR inputs. C = 0.01, the strongest regularisation available, appeared insufficient.
+  - **Timing:** decided after seeing experiment 03's classical results and before any Direction A quantum result. C is still chosen on validation macro-F1 only.
+  - **Consequence:** experiment 03 is re-run, and both versions of its results are kept.
 
 - 2026-12-17: initial plan (RQ1–RQ5: bottleneck, quantum versus classical, adaptive depth, fusion, noise) replaced by Direction A after the literature review (`docs/literature_review.md`). Reason: per-image adaptive depth is already published (Garg et al., 2026); the open gap is noise-conditioned, geometry-guided per-image routing.

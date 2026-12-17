@@ -6,8 +6,13 @@ import os
 import platform
 import sys
 import time
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
+
+# scikit-learn >= 1.10 announces that LogisticRegression's C becomes alpha = 1/C in 1.14.
+# Results are unchanged; requirements.txt pins scikit-learn < 1.14 until the code is migrated.
+warnings.filterwarnings('ignore', category=FutureWarning, module='sklearn')
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))

@@ -24,10 +24,14 @@ class FixedDepthVQC(nn.Module):
     """Angle-encoded VQC of fixed depth -> Pauli-Z expectations -> linear readout.
 
     With ``fuse_dim`` > 0 the readout sees [quantum outputs, classical features c].
+
+    With ``in_dim`` set, the input x is a full (standardised) feature vector of that length, and a
+    trainable linear projection maps it to circuit angles (pi/2) * tanh(W x + b), as in Garg et al.
+    (2026). Otherwise x must already be n_qubits angles (for example from ``PCAAngleMap``).
     """
 
     def __init__(self, n_qubits: int, depth: int, n_classes: int = 6, ansatz: str = 'ring',
-                 fuse_dim: int = 0, noise: float = 0.0, seed: int = 0):
+                 fuse_dim: int = 0, noise: float = 0.0, seed: int = 0, in_dim: int | None = None):
         super().__init__()
         g = torch.Generator().manual_seed(seed)
         self.depth = depth
@@ -35,9 +39,14 @@ class FixedDepthVQC(nn.Module):
         self.q_weights = nn.Parameter(2 * math.pi * torch.rand(depth, n_qubits, WEIGHTS_PER_QUBIT[ansatz], generator=g))
         self.fuse_dim = fuse_dim
         self.readout = nn.Linear(n_qubits + fuse_dim, n_classes)
+        # created after the readout so that models without a projection keep the pilot's RNG order
+        self.proj = nn.Linear(in_dim, n_qubits) if in_dim else None
+
+    def encode(self, x):
+        return x if self.proj is None else (math.pi / 2) * torch.tanh(self.proj(x))
 
     def quantum_features(self, x):
-        return self.circuit(x, self.q_weights, self.depth)
+        return self.circuit(self.encode(x), self.q_weights, self.depth)
 
     def forward(self, x, c=None):
         q = self.quantum_features(x)

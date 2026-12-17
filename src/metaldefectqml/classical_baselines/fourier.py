@@ -41,7 +41,9 @@ class FourierSurrogate:
     training statistics, so that one C grid works across qubit counts.
     """
 
-    def __init__(self, C_grid=(0.01, 0.1, 1.0, 10.0), max_iter: int = 5000, random_state: int = 42):
+    # 0.001 added on 2026-12-17 (see research_plan.md change log): at n = 8 the 6,560-feature basis
+    # outnumbers the 1,151 training images and 0.01 was the strongest regularisation available.
+    def __init__(self, C_grid=(0.001, 0.01, 0.1, 1.0, 10.0), max_iter: int = 5000, random_state: int = 42):
         self.C_grid, self.max_iter, self.random_state = tuple(C_grid), max_iter, random_state
 
     def _phi(self, X):

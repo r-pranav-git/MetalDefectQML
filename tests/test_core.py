@@ -177,3 +177,19 @@ def test_fit_learns_a_separable_toy_problem():
     assert hist[0]['loss'] > hist[29]['loss']
     assert (pred == y).mean() >= 0.95
     assert 'selected_epoch' in hist[-1]
+
+
+def test_learned_projection_encoding():
+    set_seed(0)
+    m = FixedDepthVQC(4, 2, seed=0, in_dim=20)
+    assert count_params(m) == 2 * 4 * 2 + (4 + 1) * 6 + (20 + 1) * 4
+    x = torch.randn(5, 20) * 10
+    ang = m.encode(x)
+    assert ang.shape == (5, 4) and ang.abs().max() <= np.pi / 2 + 1e-6
+    logits, _ = m(x)
+    logits.sum().backward()
+    assert m.proj.weight.grad.abs().sum() > 0          # gradients reach the projection
+    # without in_dim the model is unchanged (pilot reproduction relies on this)
+    set_seed(3); a = FixedDepthVQC(4, 3, ansatz='sel', seed=3)
+    set_seed(3); b = FixedDepthVQC(4, 3, ansatz='sel', seed=3, in_dim=None)
+    assert a.proj is None and torch.equal(a.readout.weight, b.readout.weight)
