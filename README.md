@@ -1,63 +1,70 @@
 # MetalDefectQML
 
-**Adaptive hybrid quantum-classical learning with self-supervised and geometric feature fusion for steel surface defect classification**
+**Noise-Aware, Geometry-Guided Adaptive-Depth Quantum Classifiers for Steel Surface Defect Classification** (working title)
 
 MCA major project, Department of Master of Computer Applications, TKM College of Engineering, Kollam. Student: R. Pranav. Guide: Prof. Nadera Beevi S.
 
-This project extends [MetalDefectSSL](https://github.com/r-pranav-git/MetalDefectSSL), which compared and fused handcrafted EAMSC-BS contour features with SimCLR self-supervised features. Here we ask whether variational quantum circuits, including circuits whose depth adapts to each image, add anything to that pipeline.
+This project extends [MetalDefectSSL](https://github.com/r-pranav-git/MetalDefectSSL), which compared and fused handcrafted EAMSC-BS contour features with SimCLR self-supervised features for steel defect classification.
 
-> **Status:** project setup. No experimental results yet.
-> - **Implemented and unit-tested** (on synthetic data): data loading with split checks, compression, fixed-depth and adaptive-depth circuits (noise-free and noisy), parameter-matched baselines, training and statistics; experiments 00–02.
-> - **Planned:** experiments 03–06 (`docs/research_plan.md`).
->
-> Every result reported here will come from a script in `experiments/`, with its saved outputs in `results/`.
+> **Status:** research direction defined; no experimental results yet. See `research_plan.md` for which experiments are implemented, pending or validated. Every reported result will come from a script in `experiments/`, with its outputs saved in `results/`.
 
-## Research questions
+## Research focus
 
-1. **RQ1: Information bottleneck.** How much classification performance is lost when the fused SimCLR + EAMSC-BS features are compressed to the 4–8 values a small quantum circuit can encode?
-2. **RQ2: Quantum versus classical on identical inputs.** Does a variational quantum classifier outperform classical models that receive *exactly the same compressed input* and have a *matched number of trainable parameters*?
-3. **RQ3: Adaptive depth.** Does a learned per-image circuit-depth controller (Gumbel-Softmax with a depth penalty, after Garg et al., 2026) improve accuracy or reduce circuit resources compared with fixed-depth circuits and random depth assignment?
-4. **RQ4: Hybrid fusion.** Does joining the circuit's measurements to the classical features improve on the classical features alone?
-5. **RQ5: Robustness and cost.** How do results change under simulated hardware noise, and what are the training and inference costs?
+Hybrid quantum-classical defect classifiers, and per-image adaptive circuit depth, are already published (Garg et al., 2026). This project investigates something narrower: **choosing the quantum circuit depth for each image using interpretable steel-defect geometry together with the target device's noise characteristics**, judged by the accuracy achieved for the quantum gates actually executed under realistic noise.
 
-The hypotheses are tested with pre-specified comparisons. A null or negative answer to RQ2 is a valid outcome and will be reported as such.
+### Proposed contributions
+
+These are proposed contributions, not established novelty; see `docs/novelty_statement.md` for the checks still pending.
+
+1. **Noise-aware per-image depth routing** (main methodological contribution). A controller chooses circuit depth for each image, trained against a device-specific cost computed from transpiled gate counts and calibration error rates, rather than the uniform per-layer penalty used by Garg et al.
+2. **Geometry-guided routing** (interpretability and domain contribution). The controller is conditioned on the 51 EAMSC-BS descriptors, so depth decisions can be traced to their defined geometric quantities.
+3. **Classical Fourier-feature surrogate** (scientific control). A classical model with access to the same frequency spectrum as the quantum encoding tests whether the quantum component adds anything beyond a matched classical representation.
+
+### Research questions
+
+- **RQ1:** Does device-specific noise-aware depth selection improve classification robustness compared with noise-unaware adaptive-depth quantum classifiers?
+- **RQ2:** Can EAMSC-BS geometric descriptors effectively guide per-image circuit-depth selection?
+- **RQ3:** Does combining noise-aware and geometry-guided routing improve classification performance per executed quantum gate?
+- **RQ4:** Does the proposed quantum model provide benefits beyond a matched classical Fourier-feature surrogate?
+
+The controller receives geometric features and hardware-noise information, and each input is also tested on its own through ablations. A null answer to any question is a valid result and will be reported.
 
 ## Design
 
 ```text
-frozen NEU split (1,151 train / 360 val / 288 test, SHA-256 31aa935d6ccb...)
+frozen NEU split from MetalDefectSSL (1,151 train / 360 val / 288 test, SHA-256 31aa935d6ccb...)
         |
-  cached features from MetalDefectSSL
-  SimCLR 512-D | EAMSC-BS 51-D | fusion 563-D | Edge 7-D + SimCLR (control)
+  EAMSC-BS 51-D geometric features ----+        device noise profile (calibration:
+  (and SimCLR 512-D for comparisons)   |        gate errors, readout errors, transpiled
+        |                              |        gate counts per depth)
+  compression to n qubits              v                 |
+        |                    depth controller <----------+
+        |                    (per image, d in 1..D_max)
+        v                              |
+  angle encoding -> variational circuit of depth d -> Pauli-Z expectations -> classifier
         |
-  compression to n = 4 / 6 / 8 values      (PCA fitted on train, or learned linear layer)
-        |
-  angle encoding -> variational circuit     (RY-RZ + CNOT ring, depth 1..D_max)
-        |            ^
-        |            depth controller (Gumbel-Softmax, loss = CE + lambda * E[depth])
-  Pauli-Z expectations
-        |
-  [optional] concatenate with classical features -> linear classifier
+  training loss = cross-entropy + lambda * expected device cost of the chosen depth
 ```
 
-**Baselines on identical inputs:** logistic regression and RBF-SVM on the compressed features; a classical MLP with the same number of trainable parameters as the quantum head; a classical bottleneck of the same width; full-feature logistic regression as the upper bound (97.57% on the NEU test partition in MetalDefectSSL).
-
-**Ablations (adaptive model):** fixed depth d = 1…4, random depth routing, no depth penalty (λ = 0), quantum branch without classical fusion.
-
-**Protocol:** the frozen split from MetalDefectSSL; model selection on validation macro-F1 only; the test partition evaluated once per configuration; at least 5 seeds per model; exact McNemar tests with Holm correction, paired bootstrap intervals and Wilson intervals; one locked evaluation on X-SDD at the end.
-
-**Simulation:** PennyLane state-vector simulators (`default.qubit`, `lightning.qubit`) and a noisy mixed-state simulator (`default.mixed`). Any hardware run will be labelled as such; all other results are simulations.
+Main evaluation: accuracy against mean executed (transpiled) gates per test image under calibrated noise models, reported as an accuracy–cost trade-off, plus the comparisons in `docs/experimental_protocol.md`. The classical reference from MetalDefectSSL (full-feature logistic regression, 97.57% on the NEU test partition) stays reported alongside every result. No improvement over it is claimed unless the experiments show one.
 
 ## Repository layout
 
 ```text
-src/metaldefectqml/   data loading (split-hash checks), compression, circuits, models, baselines, statistics
-experiments/          numbered experiment scripts; each writes to results/<experiment>/
-data/                 feature caches and split manifest (not committed; see data/README.md)
-results/              CSV outputs, predictions, logs and figures from experiments
-docs/                 research plan
-tests/                unit tests that run on synthetic data
+README.md                 this file
+research_plan.md          experiment roadmap and status (implemented / pending / validated)
+docs/
+  literature_review.md    37-paper screening review and gap analysis
+  novelty_statement.md    proposed contributions and the checks required before claiming novelty
+  experimental_protocol.md  fair quantum-classical benchmarking rules
+src/metaldefectqml/       data loading (split checks), compression, circuits, models, training, statistics
+experiments/              numbered experiment scripts (only implemented ones exist)
+data/                     feature caches and split manifest (not committed; see data/README.md)
+results/                  experiment outputs
+tests/                    unit tests on synthetic data
 ```
+
+`research_plan.md` describes a planned package reorganisation (feature extraction, quantum models, adaptive controller, noise models, classical baselines). It will be done together with the implementation of those components, not ahead of it.
 
 ## Setup
 
@@ -69,11 +76,13 @@ python experiments/00_verify_inputs.py      # checks data/ against the frozen sp
 
 Copy the input files listed in `data/README.md` from the MetalDefectSSL project first.
 
-## Relation to prior work
+## Key references
 
-- **MetalDefectSSL** (same authors): source of the split, the SimCLR and EAMSC-BS features, and the classical reference results.
-- **METALYX 2.0 QNN pilot** (`MetalDefectSSL/notebooks/archive/METALYX_2_0_Final_Fair_Comparison_Corrected.ipynb`): a 4-qubit, 3-layer PennyLane QNN on PCA-4 inputs. On the test partition it reached 83.7 ± 2.8% (B-spline + SimCLR fusion, 5 seeds), against 87.2% for an RBF-SVM on the same four inputs and 96.5% for logistic regression on the full features. Experiment 01 reproduces this pilot as the starting point.
-- **Garg et al. (2026)**, "Quantum-enhanced deep learning models for automated defect detection in materials", *Frontiers in Artificial Intelligence* 9:1872978, doi:10.3389/frai.2026.1872978: the source of the adaptive-depth design and of the parameter-matched ablation protocol.
+- Garg A. et al. (2026). Quantum-enhanced deep learning models for automated defect detection in materials. *Frontiers in Artificial Intelligence* 9:1872978. doi:10.3389/frai.2026.1872978
+- Landman J. et al. (2023). Classically approximating variational quantum machine learning with random Fourier features. ICLR 2023. arXiv:2210.13200
+- MetalDefectSSL (same authors): split, features and classical reference results.
+
+The full list is in `docs/literature_review.md`.
 
 ## Licence
 
