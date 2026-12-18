@@ -14,6 +14,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from .circuits import WEIGHTS_PER_QUBIT, make_circuit
+from .fastsim import RingSimulator
 
 
 def count_params(module: nn.Module) -> int:
@@ -65,18 +66,34 @@ class AdaptiveDepthVQC(nn.Module):
 
     Inference: depth = argmax pi; only that depth is executed for each sample.
 
-    ``routing='random'`` replaces the controller with a uniform random depth (ablation).
+    ``routing='random'`` replaces the controller with a uniform random depth (ablation); at
+    inference the random depths come from a generator seeded with ``seed``, so runs are repeatable.
+
+    ``depth_cost`` gives the cost of each depth 1..D_max used in the penalty
+    loss = CE + lambda * E_pi[cost(d)]. The default, cost(d) = d, is the uniform per-layer penalty
+    of Garg et al.; the noise-aware controllers pass a device-specific cost instead.
+
+    ``simulator='fast'`` (ring ansatz, noise-free only) uses ``fastsim.RingSimulator``, which
+    returns all depths in one pass and agrees with PennyLane to numerical precision
+    (tests/test_fastsim.py). ``'pennylane'`` uses ``circuits.make_circuit``.
     """
 
     def __init__(self, n_qubits: int, max_depth: int = 4, n_classes: int = 6, ansatz: str = 'ring',
                  controller_dim: int | None = None, controller_hidden: int = 16, fuse_dim: int = 0,
-                 tau: float = 1.0, routing: str = 'learned', noise: float = 0.0, seed: int = 0):
+                 tau: float = 1.0, routing: str = 'learned', noise: float = 0.0, seed: int = 0,
+                 simulator: str = 'pennylane', depth_cost=None):
         super().__init__()
         if routing not in ('learned', 'random'):
             raise ValueError(routing)
+        if simulator not in ('pennylane', 'fast'):
+            raise ValueError(simulator)
+        if simulator == 'fast' and (ansatz != 'ring' or noise > 0):
+            raise ValueError("simulator='fast' supports the noise-free ring ansatz only")
         g = torch.Generator().manual_seed(seed)
-        self.max_depth, self.tau, self.routing = max_depth, tau, routing
+        self.max_depth, self.tau, self.routing, self.seed = max_depth, tau, routing, seed
+        self.n_qubits, self.simulator = n_qubits, simulator
         self.circuit = make_circuit(n_qubits, ansatz, noise=noise)
+        self.fast = RingSimulator(n_qubits) if simulator == 'fast' else None
         self.q_weights = nn.Parameter(2 * math.pi * torch.rand(max_depth, n_qubits, WEIGHTS_PER_QUBIT[ansatz], generator=g))
         cdim = controller_dim if controller_dim is not None else n_qubits
         self.controller = None
@@ -86,6 +103,16 @@ class AdaptiveDepthVQC(nn.Module):
         self.fuse_dim = fuse_dim
         self.readout = nn.Linear(n_qubits + fuse_dim, n_classes)
         self.register_buffer('depths', torch.arange(1, max_depth + 1, dtype=torch.float32))
+        cost = self.depths.clone() if depth_cost is None else torch.as_tensor(depth_cost, dtype=torch.float32)
+        if cost.shape != (max_depth,):
+            raise ValueError(f'depth_cost must have {max_depth} entries')
+        self.register_buffer('depth_cost', cost)
+
+    def _all_depths(self, x):
+        """(batch, D_max, n_qubits) expectations at every depth (simulation only)."""
+        if self.fast is not None:
+            return self.fast(x, self.q_weights).to(x.dtype)
+        return torch.stack([self.circuit(x, self.q_weights, d) for d in range(1, self.max_depth + 1)], dim=1)
 
     def _depth_distribution(self, ctrl_in):
         b = ctrl_in.shape[0]
@@ -103,22 +130,29 @@ class AdaptiveDepthVQC(nn.Module):
                 choice = F.one_hot(torch.randint(0, self.max_depth, (x.shape[0],)), self.max_depth).to(x.dtype)
             else:
                 choice = F.gumbel_softmax(logits, tau=self.tau, hard=True)  # straight-through
-            q_all = torch.stack([self.circuit(x, self.q_weights, d) for d in range(1, self.max_depth + 1)], dim=1)
+            q_all = self._all_depths(x)
             q = (choice.unsqueeze(-1) * q_all).sum(dim=1)
             chosen = choice.argmax(dim=1) + 1
         else:
             if self.routing == 'random':
-                chosen = torch.randint(1, self.max_depth + 1, (x.shape[0],))
+                if not hasattr(self, '_eval_gen'):
+                    self._eval_gen = torch.Generator().manual_seed(10_000 + self.seed)
+                chosen = torch.randint(1, self.max_depth + 1, (x.shape[0],), generator=self._eval_gen)
             else:
                 chosen = pi.argmax(dim=1) + 1
-            q = torch.zeros(x.shape[0], self.circuit.n_qubits, dtype=x.dtype)
-            for d in chosen.unique().tolist():
-                m = chosen == d
-                q[m] = self.circuit(x[m], self.q_weights, int(d))
+            if self.fast is not None:
+                q = self._all_depths(x)[torch.arange(x.shape[0]), chosen - 1]
+            else:
+                q = torch.zeros(x.shape[0], self.n_qubits, dtype=x.dtype)
+                for d in chosen.unique().tolist():
+                    m = chosen == d
+                    q[m] = self.circuit(x[m], self.q_weights, int(d))
         if self.fuse_dim:
             q = torch.cat([q, c], dim=1)
         expected_depth = (pi * self.depths).sum(dim=1)
-        return self.readout(q), {'expected_depth': expected_depth, 'chosen_depth': chosen}
+        expected_cost = (pi * self.depth_cost).sum(dim=1)
+        return self.readout(q), {'expected_depth': expected_depth, 'expected_cost': expected_cost,
+                                 'chosen_depth': chosen}
 
 
 class MatchedMLP(nn.Module):

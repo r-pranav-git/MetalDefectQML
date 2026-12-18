@@ -48,7 +48,7 @@ def predict(model, X, C=None, CTRL=None, batch_size: int = 64):
 
 def fit(model, X, y, C=None, CTRL=None, *, epochs: int = 25, batch_size: int = 16, lr: float = 0.02,
         depth_penalty: float = 0.0, seed: int = 0, val=None, select_on_val: bool = False):
-    """Train with Adam and cross-entropy (+ depth_penalty * mean expected depth, if the model reports it).
+    """Train with Adam and cross-entropy (+ depth_penalty * mean expected depth cost, if the model reports it).
 
     ``val`` = (Xv, yv, Cv, CTRLv). With ``select_on_val`` the weights from the epoch with the best
     validation macro-F1 are restored (validation is the selection set; the test set is never used here).
@@ -69,7 +69,8 @@ def fit(model, X, y, C=None, CTRL=None, *, epochs: int = 25, batch_size: int = 1
             logits, info = model(Xt[b], **kw)
             loss = ce(logits, yt[b])
             if depth_penalty and 'expected_depth' in info:
-                loss = loss + depth_penalty * info['expected_depth'].mean()
+                # expected_cost = E[cost(d)] (device cost for noise-aware models, d otherwise)
+                loss = loss + depth_penalty * info.get('expected_cost', info['expected_depth']).mean()
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
